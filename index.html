@@ -24,6 +24,20 @@ button:disabled{filter:grayscale(.7) brightness(.75)}
 #pause[hidden]{display:none}
 #sub{margin-left:auto;padding-left:6px}
 #version{margin:14px 0 0;font-size:.7rem;opacity:.75;text-align:center}
+/* larger text and cards, so a small screen stays readable */
+main #opps.crowd .opp{font-size:.74rem}
+main #opps.crowd .opp b{font-size:.84rem}
+main #opps.crowd .stones i{width:10px;height:10px}
+main #center{font-size:.74rem}
+main #center button.card{--w:60px}
+main #pot{width:72px;height:72px}
+main #msg{font-size:.86rem}
+main #mine{font-size:.8rem}
+main #melds .meld .card{--w:var(--mw,30px)}
+main #melds .meld .card+.card{margin-left:calc(var(--mw,30px) * -.42)}
+main #melds .meld.long .card+.card{margin-left:calc(var(--mw,30px) * -.57)}
+main #melds .meld.huge .card+.card{margin-left:calc(var(--mw,30px) * -.7)}
+main #melds .meld>span{font-size:.72rem}
 </style>
 </head>
 <body>
@@ -248,7 +262,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.1 · Dec 23, 10:33 AM ET</p>
+<p id="version">Version 1.2 · Dec 23, 10:37 AM ET</p>
 </section>
 
 <section id="game" hidden>
@@ -740,7 +754,7 @@ function fit(){
   m.style.width=width+'px';m.style.height=h/Z+'px';
   m.style.transform='translateX('+(w-width*Z)/2+'px) scale('+Z+')';
   document.documentElement.style.setProperty('--z',Z);
-  CARD=width>=470?58:48;
+  CARD=width>=470?58:56;
   m.classList.toggle('roomy',width>=470);
   document.documentElement.style.setProperty('--hand',CARD+'px');
 }
@@ -834,17 +848,29 @@ function sortRuns(h){
 const applySort=h=>sortMode==='runs'?sortRuns(h):sortHand(h);
 const runLabel=m=>{const v=k=>k===1||k===14?'A':RANKS[k-1];return v(m.start)+'–'+v(m.start+m.cards.length-1)+m.suit+'\uFE0E'};
 
+/* the sets and runs on the table are drawn as large as the space left for them allows */
+function fitMelds(){
+  const felt=document.querySelector('#game>.felt'), m=document.querySelector('main');
+  if($('game').hidden)return;
+  for(const w of [46,42,38,34,30,26,23]){
+    m.style.setProperty('--mw',w+'px');
+    if(felt.scrollHeight<=felt.clientHeight)break;
+  }
+}
 function render(){
+  draw();fitMelds();
+}
+function draw(){
   persist();
   if(!g)return;
   const me=g.players[0];
   /* four or more opponents: count and score go on separate lines so neighbors never collide */
-  const split=g.players.length>4;
+  const split=g.players.length>3;
   $('opps').className='crowd';
   $('opps').replaceChildren(...g.players.slice(1).map((p,k)=>{
     const d=document.createElement('div');
     d.className='opp'+(g.turn===k+1&&!g.over?' turn':'')+(p.down?' down':'');
-    d.innerHTML='<div class="fan">'+'<span></span>'.repeat(Math.min(p.hand.length,7))+'</div><b>'+p.name+'</b>'+p.hand.length+' cards'+(split?'<br>':' · ')+'<span class="score">'+(totals[k+1]||0)+' pts</span><br>'+(p.down?'Laid down':stones(p));
+    d.innerHTML='<div class="fan">'+'<span></span>'.repeat(Math.min(p.hand.length,7))+'</div><b>'+p.name+'</b>'+p.hand.length+(p.hand.length===1?' card':' cards')+(split?'<br>':' · ')+'<span class="score">'+(totals[k+1]||0)+' pts</span><br>'+(p.down?'Laid down':stones(p));
     return d;
   }));
   $('deckN').textContent=g.deck.length+' left';
@@ -880,7 +906,7 @@ function render(){
   renderRows(me);
   renderParts();
 
-  $('mine').innerHTML='<span><b>'+(me.name==='You'?'Your hand':me.name)+'</b> · '+me.hand.length+' cards</span>'+stones(me)+'<span>Total score: '+(totals[0]||0)+'</span><button id="sort" class="alt">Sort '+(sortMode==='sets'?'runs':'sets')+'</button>';
+  $('mine').innerHTML='<span><b>'+(me.name==='You'?'Your hand':me.name)+'</b> · '+me.hand.length+(me.hand.length===1?' card':' cards')+'</span>'+stones(me)+'<span>Total score: '+(totals[0]||0)+'</span><button id="sort" class="alt">Sort '+(sortMode==='sets'?'runs':'sets')+'</button>';
   $('sort').onclick=()=>{sortMode=sortMode==='sets'?'runs':'sets';applySort(me.hand);render()};
   $('actions').replaceChildren();
   /* locking works at any time, so you can get ready while others play */
