@@ -262,7 +262,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.3 · Dec 23, 10:43 AM ET</p>
+<p id="version">Version 1.4 · Dec 23, 10:52 AM ET</p>
 </section>
 
 <section id="game" hidden>
@@ -399,6 +399,22 @@ function extendRun(m,cards,low){
   }
   return null;
 }
+/* the run made by adding these cards so that it begins at this value, or null */
+function extendAt(m,cards,start){
+  const real=cards.filter(c=>!isWild(c)), wild=cards.filter(isWild);
+  const end=start+m.cards.length+cards.length-1, mEnd=m.start+m.cards.length-1;
+  if(start<1||end>14||start>m.start||end<mEnd||!real.every(c=>c.s===m.suit))return null;
+  for(const vals of valueChoices(real)){
+    if(vals.some(v=>v<start||v>end||(v>=m.start&&v<=mEnd)))continue;
+    const spare=wild.slice(), out=[];
+    for(let v=start;v<=end;v++){
+      if(v>=m.start&&v<=mEnd)out.push(m.cards[v-m.start]);
+      else{const k=vals.indexOf(v);out.push(k<0?spare.pop():real[k])}
+    }
+    return {start,cards:out};
+  }
+  return null;
+}
 /* position of a 2 that this card can replace, or -1 */
 function swapSpot(m,c){
   if(m.type!=='run'||isWild(c)||c.s!==m.suit)return -1;
@@ -421,14 +437,14 @@ function layDown(g,i,groups){
 }
 
 /* what would happen if these cards were played on this meld */
-function playOn(g,i,cards,m,low){
+function playOn(g,i,cards,m,low,start){
   const p=g.players[i];
   if(!p.down||!cards.length||!cards.every(c=>p.hand.includes(c)))return null;
   let rest=without(p.hand,cards), res=null;
   if(cards.length===1&&swapSpot(m,cards[0])>=0){
     const k=swapSpot(m,cards[0]), list=m.cards.slice(), taken=list[k];
     list[k]=cards[0];rest=[...rest,taken];res={start:m.start,cards:list,taken};
-  }else if(m.type==='run')res=extendRun(m,cards,low);
+  }else if(m.type==='run')res=start?extendAt(m,cards,start):extendRun(m,cards,low);
   else if(cards.every(c=>isWild(c)||c.r===meldRank(m)))res={cards:[...m.cards,...cards]};
   if(!res||!rest.length)return null;       /* always keep a card to discard */
   if(p.downThisTurn&&!hasReal(rest))return null;
@@ -436,8 +452,13 @@ function playOn(g,i,cards,m,low){
   return {...res,rest};
 }
 const canLayOff=(g,i,cards,m)=>!!playOn(g,i,cards,m);
-function layOff(g,i,cards,m,low){
-  const res=playOn(g,i,cards,m,low);
+/* every different run you could end up with, lowest first */
+function playChoices(g,i,cards,m){
+  if(m.type!=='run'||(cards.length===1&&swapSpot(m,cards[0])>=0))return [];
+  return Array.from({length:14},(_,k)=>playOn(g,i,cards,m,false,k+1)).filter(Boolean);
+}
+function layOff(g,i,cards,m,low,start){
+  const res=playOn(g,i,cards,m,low,start);
   if(!res)return false;
   g.players[i].hand=res.rest;m.cards=res.cards;
   if(m.type==='run')m.start=res.start;
@@ -764,6 +785,25 @@ function fan(list,starts=new Set()){
   const step=free>0?Math.min(CARD*(CARD>48?.8:.68),(rowWidth()-CARD*(1+gaps)-6*gaps)/free):0;
   return row(list.map((c,n)=>{const b=cardButton(c);if(n)b.style.marginLeft=(starts.has(c.id)?6:step-CARD)+'px';return b}));
 }
+/* table moves made this turn, newest last, so they can be taken back before you discard */
+let undos=[], ask=null;
+function remember(){
+  const me=g.players[0];
+  undos.push(JSON.stringify({hand:me.hand,down:me.down,downThisTurn:me.downThisTurn,melds:g.melds,locked,up:[...up],lowTwos:[...lowTwos]}));
+}
+function undo(){
+  if(phase!=='play'||!undos.length)return;
+  const x=JSON.parse(undos.pop()), me=g.players[0];
+  me.hand=x.hand;me.down=x.down;me.downThisTurn=x.downThisTurn;g.melds=x.melds;locked=x.locked;
+  up.clear();x.up.forEach(i=>up.add(i));lowTwos.clear();x.lowTwos.forEach(i=>lowTwos.add(i));
+  sel.clear();ask=null;message='Undone.';render();
+}
+function place(m,picked,start){
+  const swapped=picked.length===1&&swapSpot(m,picked[0])>=0;
+  remember();
+  if(!layOff(g,0,picked,m,false,start)){undos.pop();return}
+  sel.clear();ask=null;message=swapped?'You took the 2. Play more or discard.':'Added. Play more or discard.';render();
+}
 function renderRows(me){
   if(drag&&drag.ghost)return;
   if(me.down||g.over)locked=[];
@@ -896,10 +936,12 @@ function draw(){
     const who=document.createElement('span');who.textContent=g.players[m.owner].name;
     if(m.type==='run')who.textContent+=' · '+runLabel(m);
     b.append(row(m.cards.map(face)),who);
-    b.onclick=e=>{
-      const r=b.getBoundingClientRect(), swapped=picked.length===1&&swapSpot(m,picked[0])>=0;
-      layOff(g,0,picked,m,e.clientX<r.left+r.width/2);sel.clear();
-      message=swapped?'You took the 2. Play more or discard.':'Added. Play more or discard.';render()};
+    b.onclick=()=>{
+      /* when the cards could go more than one way, you pick */
+      const ways=playChoices(g,0,picked,m);
+      if(ways.length>1){ask={meld:g.melds.indexOf(m),ids:picked.map(c=>c.id).join()};message=picked.some(isWild)?'Where should the 2 go?':'Which way should it go?';render()}
+      else place(m,picked);
+    };
     return b;
   }));
   if(!g.melds.length)$('melds').innerHTML='<em>Sets will be laid here</em>';
@@ -927,17 +969,26 @@ function draw(){
     const ready=!stillNeeded('set')&&!stillNeeded('run');
     if(ready&&phase==='play')btn('Lay down',()=>{
       const groups=locked.map(x=>({type:x.type,start:x.start,cards:lockedCards(x)}));
+      remember();
       if(layDown(g,0,groups)){message='You are down. Play on the table or discard.';sel.clear();locked=[]}
-      else message='Keep at least one card that is not a 2 to discard. Unlock a part to change it.';
+      else undos.pop(),message='Keep at least one card that is not a 2 to discard. Unlock a part to change it.';
       render()}).classList.add('mini');
   }
-  if(phase==='buy'){
+  /* a waiting choice is dropped as soon as the picked cards change */
+  if(ask&&(phase!=='play'||ask.ids!==picked.map(c=>c.id).join()))ask=null;
+  if(ask){
+    const m=g.melds[ask.meld];
+    $('actions').replaceChildren();
+    playChoices(g,0,picked,m).forEach(w=>btn('Make '+runLabel({suit:m.suit,start:w.start,cards:w.cards}),()=>place(m,picked,w.start)).classList.add('mini'));
+    btn('Cancel',()=>{ask=null;message='Select cards, then tap a set or run.';render()},true).classList.add('mini');
+  }else if(phase==='buy'){
     btn('Buy '+name(top),()=>offer(true)).classList.add('mini');
     btn('Pass',()=>offer(false),true).classList.add('mini');
   }else if(phase==='play'){
     const one=picked.length===1&&canDiscard(me,picked[0]);
+    if(undos.length)btn('Undo',undo,true).classList.add('mini');
     btn('Discard',()=>{
-      const c=picked[0];sel.clear();fresh.clear();
+      const c=picked[0];sel.clear();fresh.clear();undos=[];
       discard(g,0,c);log('You discarded '+name(c));phase='idle';next();
     },false,!one);
   }
@@ -1004,7 +1055,7 @@ async function humanDraw(fromPile){
     if(!c)return finish();
   }
   g.players[0].hand.push(c);fresh=new Set([c.id]);g.started=true;
-  phase='play';
+  phase='play';undos=[];
   message=g.players[0].down?'Select cards, then tap a set or run. Then discard.':'Tap the cards for one set or run, then lock it.';
   render();
 }
@@ -1131,7 +1182,7 @@ const HAND_KEY='consecutive-hand';
 let live=false;
 function persist(){
   if(!live||!g||g.over)return;
-  try{localStorage.setItem(HAND_KEY,JSON.stringify({g,totals,up:[...up],lowTwos:[...lowTwos],fresh:[...fresh],locked,sortMode,logs,phase,message}))}catch(e){}
+  try{localStorage.setItem(HAND_KEY,JSON.stringify({g,totals,up:[...up],lowTwos:[...lowTwos],fresh:[...fresh],locked,sortMode,logs,phase,message,undos}))}catch(e){}
 }
 const dropHand=()=>{live=false;$('pause').hidden=true;try{localStorage.removeItem(HAND_KEY)}catch(e){}};
 function savedHand(){
@@ -1145,6 +1196,7 @@ const showTable=()=>{
 function resume(x){
   run++;
   ({g,totals,locked,sortMode,logs,message}=x);
+  undos=x.undos||[];ask=null;
   if(myName())g.players[0].name=myName();
   sel.clear();up.clear();x.up.forEach(i=>up.add(i));lowTwos.clear();x.lowTwos.forEach(i=>lowTwos.add(i));fresh=new Set(x.fresh);
   live=true;showTable();
@@ -1162,7 +1214,7 @@ function deal(){
   if(!match.names){match.names=pickNames(match.opponents,mine);save()}
   g.players.slice(1).forEach((p,k)=>p.name=match.names[k]);
   if(mine)g.players[0].name=mine;
-  sel.clear();up.clear();lowTwos.clear();locked=[];logs=[];fresh.clear();phase='idle';applySort(g.players[0].hand);
+  sel.clear();up.clear();lowTwos.clear();locked=[];logs=[];undos=[];ask=null;fresh.clear();phase='idle';applySort(g.players[0].hand);
   live=true;
   showTable();
   log(g.players[g.turn].name+(g.players[g.turn].name==='You'?' go first':' goes first'));
