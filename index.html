@@ -17,6 +17,8 @@ button{min-height:46px;border:0;border-radius:23px;padding:8px 22px;background:l
 button.alt{background:linear-gradient(#cfd3dd,#8d93a3)}
 button:disabled{filter:grayscale(.7) brightness(.75)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.rules{display:table;margin:0 auto 14px;padding-left:18px;text-align:left;line-height:1.5}
+.rules li+li{margin-top:3px}
 </style>
 </head>
 <body>
@@ -231,7 +233,13 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <div id="swatches" role="group" aria-label="Background color" hidden></div>
 
 <section id="setup" class="panel felt">
-<p style="margin-top:0">Seven hands, lowest total wins. A set is 3 or more of a rank; a run is 4 or more in a row in one suit. 2s are wild. Get rid of every card to go out, ending with a discard.</p>
+<ul class="rules">
+<li>Seven hands, lowest total wins</li>
+<li>A set is 3 or more of a rank</li>
+<li>A run is 4 or more in a row in one suit</li>
+<li>2s are wild</li>
+<li>Go out by getting rid of every card, ending with a discard</li>
+</ul>
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
