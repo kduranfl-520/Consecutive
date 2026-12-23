@@ -19,6 +19,11 @@ button:disabled{filter:grayscale(.7) brightness(.75)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .rules{display:table;margin:0 auto 14px;padding-left:18px;text-align:left;line-height:1.5}
 .rules li+li{margin-top:3px}
+#colors{margin-right:8px}
+#pause{width:26px;height:26px;min-height:0;padding:0;margin:0 auto 0 0;align-self:center;border-radius:50%;border:2px solid var(--silver);flex:none;background:linear-gradient(var(--silver),var(--silver)) 7px 6px/3px 10px no-repeat,linear-gradient(var(--silver),var(--silver)) 12px 6px/3px 10px no-repeat,#0c0a16;box-shadow:0 1px 4px #000a}
+#pause[hidden]{display:none}
+#sub{margin-left:auto;padding-left:6px}
+#version{margin:14px 0 0;font-size:.7rem;opacity:.75;text-align:center}
 </style>
 </head>
 <body>
@@ -229,7 +234,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <radialGradient id="glossR" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#c40f17"/><stop offset=".65" stop-color="#cf2229"/><stop offset="1" stop-color="#ee7b80"/></radialGradient>
 </defs></svg>
 <main>
-<header><h1>Consecutive</h1><button id="colors" aria-label="Change background color" aria-expanded="false"></button><span class="sub" id="sub">Seven hands</span></header>
+<header><h1>Consecutive</h1><button id="colors" aria-label="Change background color" aria-expanded="false"></button><button id="pause" aria-label="Pause the game" hidden></button><span class="sub" id="sub">Seven hands</span></header>
 <div id="swatches" role="group" aria-label="Background color" hidden></div>
 
 <section id="setup" class="panel felt">
@@ -243,6 +248,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
+<p id="version">Version: Dec 23, 10:32 AM ET</p>
 </section>
 
 <section id="game" hidden>
@@ -829,6 +835,7 @@ const applySort=h=>sortMode==='runs'?sortRuns(h):sortHand(h);
 const runLabel=m=>{const v=k=>k===1||k===14?'A':RANKS[k-1];return v(m.start)+'–'+v(m.start+m.cards.length-1)+m.suit+'\uFE0E'};
 
 function render(){
+  persist();
   if(!g)return;
   const me=g.players[0];
   /* four or more opponents: count and score go on separate lines so neighbors never collide */
@@ -976,6 +983,7 @@ async function humanDraw(fromPile){
 }
 
 function finish(){
+  dropHand();
   phase='idle';message=g.winner===null?'The hand is stuck, so it ends here.':g.players[g.winner].name+(g.players[g.winner].name==='You'?' go':' goes')+' out!';
   render();
   const rows=g.players.map((p,i)=>{const sc=p.hand.reduce((t,c)=>t+points(c),0);totals[i]=(totals[i]||0)+sc;return {p,s:sc,t:totals[i]}}).sort((a,b)=>a.t-b.t);
@@ -1002,7 +1010,8 @@ function save(){try{match?localStorage.setItem(KEY,JSON.stringify(match)):localS
 function showSetup(){
   $('end').hidden=true;$('game').hidden=true;$('setup').hidden=false;
   $('count').parentElement.hidden=!!match;$('quit').hidden=!match;$('quit').textContent='Quit this game';
-  $('start').textContent=match?'Continue with hand '+match.hand:'Deal';
+  $('pause').hidden=true;
+  $('start').textContent=savedHand()?'Resume hand '+match.hand:match?'Continue with hand '+match.hand:'Deal';
   $('sub').textContent='Seven hands';document.querySelector('main').scrollTop=0;
 }
 const NAME_KEY='consecutive-name';
@@ -1090,6 +1099,31 @@ const showSwatches=on=>{$('swatches').hidden=!on;$('colors').setAttribute('aria-
 const done=document.createElement('button');done.textContent='Done';done.className='done';done.onclick=()=>showSwatches(false);$('swatches').append(done);
 $('colors').onclick=()=>showSwatches($('swatches').hidden);
 paint();
+/* the hand in progress is saved as you play, so leaving or pausing never redeals it */
+const HAND_KEY='consecutive-hand';
+let live=false;
+function persist(){
+  if(!live||!g||g.over)return;
+  try{localStorage.setItem(HAND_KEY,JSON.stringify({g,totals,up:[...up],lowTwos:[...lowTwos],fresh:[...fresh],locked,sortMode,logs,phase,message}))}catch(e){}
+}
+const dropHand=()=>{live=false;$('pause').hidden=true;try{localStorage.removeItem(HAND_KEY)}catch(e){}};
+function savedHand(){
+  try{const x=JSON.parse(localStorage.getItem(HAND_KEY));return match&&x&&x.g&&!x.g.over&&x.g.handNo===match.hand&&x.g.players.length===match.opponents+1?x:null}catch(e){return null}
+}
+const showTable=()=>{
+  $('sub').textContent='Hand '+g.handNo+' of 7 · '+handName(g.handNo);
+  $('setup').hidden=true;$('end').hidden=true;$('game').hidden=false;$('pause').hidden=false;
+  document.querySelector('main').scrollTop=0;
+};
+function resume(x){
+  run++;
+  ({g,totals,locked,sortMode,logs,message}=x);
+  if(myName())g.players[0].name=myName();
+  sel.clear();up.clear();x.up.forEach(i=>up.add(i));lowTwos.clear();x.lowTwos.forEach(i=>lowTwos.add(i));fresh=new Set(x.fresh);
+  live=true;showTable();
+  /* after your draw it is still your move; otherwise the turn loop picks up where it was */
+  if(x.phase==='play'){phase='play';render()}else{phase='idle';next()}
+}
 function deal(){
   run++;
   totals=match.totals.slice();
@@ -1102,14 +1136,16 @@ function deal(){
   g.players.slice(1).forEach((p,k)=>p.name=match.names[k]);
   if(mine)g.players[0].name=mine;
   sel.clear();up.clear();lowTwos.clear();locked=[];logs=[];fresh.clear();phase='idle';applySort(g.players[0].hand);
-  $('sub').textContent='Hand '+g.handNo+' of 7 · '+handName(g.handNo);
-  $('setup').hidden=true;$('end').hidden=true;$('game').hidden=false;
+  live=true;
+  showTable();
   log(g.players[g.turn].name+(g.players[g.turn].name==='You'?' go first':' goes first'));
   document.querySelector('main').scrollTop=0;
   const token=run;
   dealAnimation().then(()=>{if(token===run)next()});
 }
 $('start').onclick=()=>{
+  const x=savedHand();
+  if(x)return resume(x);
   if(!match)match={hand:1,opponents:+$('count').value,first:0,totals:[]};
   deal();
 };
@@ -1117,9 +1153,14 @@ addEventListener('resize',()=>{fit();if(g&&!$('game').hidden)render()});
 fit();
 $('quit').onclick=()=>{
   if($('quit').textContent!=='Tap again to erase scores'){$('quit').textContent='Tap again to erase scores';return}
-  match=null;totals=[];save();showSetup();
+  match=null;totals=[];save();dropHand();showSetup();
 };
 showSetup();
+$('pause').onclick=()=>{
+  persist();live=false;run++;
+  $('alert').hidden=true;showSwatches(false);
+  showSetup();
+};
 $('deck').onclick=()=>humanDraw(false);
 $('pile').onclick=()=>humanDraw(true);
 </script>

@@ -51,4 +51,4 @@ Lowest total score after seven hands wins.
 
 ## Saving
 
-Your name, colors and the current game are saved in your browser. Reloading in the middle of a hand redeals that hand; scores are kept.
+Your name, colors and the current game are saved in your browser. Tap the pause button at the top to stop. Pausing or closing the game keeps your cards and your turn, and **Resume** picks up where you left off.
