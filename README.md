@@ -36,7 +36,7 @@ Lowest total score after seven hands wins.
 - Aces are high or low. Runs do not wrap around.
 - Everyone gets 11 cards each hand. Two decks for 3 to 5 players, three decks for 6 to 8.
 - On your turn, draw from the deck or take the discard, then end by discarding.
-- **Buying:** if the player whose turn it is passes on the discard, others may buy it and take a penalty card. You get 3 buys per hand, and none after you lay down. Hand 7 cannot be done without buying, since three runs take 12 cards plus a discard.
+- **Buying:** if the player whose turn it is passes on the discard, others may buy it and take a penalty card. You get 3 buys per hand, only one each time around the table, and none after you lay down. Hand 7 cannot be done without buying, since three runs take 12 cards plus a discard.
 - After laying down you can play cards on any set or run on the table. A real card can replace a 2 in a run.
 - To go out, end with a discard. The discard cannot be a 2 on the turn you lay down or go out.
 

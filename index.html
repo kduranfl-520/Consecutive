@@ -282,7 +282,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.16 · Dec 24, 2:23 AM ET</p>
+<p id="version">Version 1.17 · Dec 24, 2:34 AM ET</p>
 </section>
 <section id="stats" class="panel felt"></section>
 
@@ -491,20 +491,21 @@ const canDiscard=(p,c)=>!(isWild(c)&&(p.downThisTurn||p.hand.length===1));
 function discard(g,i,c){
   const p=g.players[i];
   if(!p.hand.includes(c)||!canDiscard(p,c))return false;
-  p.hand=without(p.hand,[c]);g.discard.push(c);p.downThisTurn=false;
+  p.hand=without(p.hand,[c]);g.discard.push(c);p.downThisTurn=false;p.bought=false;
   if(!p.hand.length){
     g.over=true;g.winner=i;
   }else g.turn=(i+1)%g.players.length;
   return true;
 }
 
-function canBuy(g,i){const p=g.players[i];return !p.down&&p.buys<3}
+/* one buy each time around: after buying, you wait until you have had your own turn */
+function canBuy(g,i){const p=g.players[i];return !p.down&&p.buys<3&&!p.bought}
 function buy(g,i){
   if(!canBuy(g,i)||!g.discard.length)return false;
   const p=g.players[i];
   p.hand.push(g.discard.pop());
   const extra=drawCard(g);if(extra)p.hand.push(extra);
-  p.buys++;(g.pot=g.pot||[]).push(i);return true;
+  p.bought=true;p.buys++;(g.pot=g.pot||[]).push(i);return true;
 }
 
 /* ---------- computer players ---------- */
