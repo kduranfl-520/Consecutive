@@ -267,7 +267,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.9 · Dec 23, 10:29 PM ET</p>
+<p id="version">Version 1.10 · Dec 24, 1:28 AM ET</p>
 </section>
 
 <section id="game" hidden>
@@ -628,7 +628,7 @@ function wildWord(x,y,k){
 const shine=(x,y,k)=>'<ellipse cx="'+(x-4*k)+'" cy="'+(y-3*k)+'" rx="'+2*k+'" ry="'+1.3*k+'" fill="#fff" opacity=".3"/>';
 function svg(c){
   const two=c.r==='2';
-  const corner=two?glyph(c.r,14,8,21)+pip(c.s,14,41,.8):brush(c.r,16,9,23)+pip(c.s,15,42,.62);
+  const corner=brush(c.r,16,9,23)+pip(c.s,15,42,.62);
   let mid;
   if(c.r==='A')mid=bigAce(c.s,49,69,2.3);
   else if(PIPS[c.r])mid=PIPS[c.r].map(([x,y])=>pip(c.s,x,y,two?.92:+c.r<=6?1.12:.94)).join('');
@@ -638,8 +638,9 @@ function svg(c){
 }
 /* table cards: one large rank and suit, readable when overlapped */
 function bigFace(c){
-  /* a 2 looks just as it does in your hand and on the Home Screen icon */
-  if(isWild(c))return svg(c);
+  /* a 2 has the same big number as every other card, with WILD across its middle */
+  if(isWild(c))return '<svg viewBox="0 0 100 142" aria-hidden="true">'+brush(c.r,24,11,42)+
+    pip(c.s,26,118,1.9).replace(' rotate(180)','')+wildWord(13,70,.95)+'</svg>';
   return '<svg viewBox="0 0 100 142" aria-hidden="true">'+brush(c.r,c.r==='10'?26:24,11,42)+
     pip(c.s,26,76,1.9).replace(' rotate(180)','')+pip(c.s,66,108,2).replace(' rotate(180)','')+'</svg>';
 }
