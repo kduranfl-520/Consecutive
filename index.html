@@ -267,7 +267,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.8 · Dec 23, 10:27 PM ET</p>
+<p id="version">Version 1.9 · Dec 23, 10:29 PM ET</p>
 </section>
 
 <section id="game" hidden>
@@ -638,10 +638,10 @@ function svg(c){
 }
 /* table cards: one large rank and suit, readable when overlapped */
 function bigFace(c){
-  return '<svg viewBox="0 0 100 142" aria-hidden="true">'+(isWild(c)?glyph:brush)(c.r,c.r==='10'?26:24,11,42)+
-    /* a 2 carries WILD across its middle, so its suit drops to the bottom */
-    (isWild(c)?pip(c.s,28,120,1.8).replace(' rotate(180)','')+wildWord(6,79,.72)
-      :pip(c.s,26,76,1.9).replace(' rotate(180)','')+pip(c.s,66,108,2).replace(' rotate(180)',''))+'</svg>';
+  /* a 2 looks just as it does in your hand and on the Home Screen icon */
+  if(isWild(c))return svg(c);
+  return '<svg viewBox="0 0 100 142" aria-hidden="true">'+brush(c.r,c.r==='10'?26:24,11,42)+
+    pip(c.s,26,76,1.9).replace(' rotate(180)','')+pip(c.s,66,108,2).replace(' rotate(180)','')+'</svg>';
 }
 const tone=c=>(c.s==='♥'||c.s==='♦'?' r':'')+(isWild(c)?' wild':'');
 function face(c){
