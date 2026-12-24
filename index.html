@@ -43,6 +43,9 @@ main:has(>#setup:not([hidden])){display:flex;flex-direction:column}
 main:has(>#setup:not([hidden]))>header{margin-top:auto;flex:none}
 #setup{margin-bottom:auto;text-align:center;flex:none}
 #setup .rules{width:fit-content;max-width:100%;margin-inline:auto;text-align:left}
+/* the pot draws its own rim; the stones fill it */
+main #pot{padding:0;border:0;background:none;box-shadow:none;display:block}
+main #pot svg{width:100%;height:100%;display:block}
 </style>
 </head>
 <body>
@@ -267,7 +270,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.10 · Dec 24, 1:28 AM ET</p>
+<p id="version">Version 1.11 · Dec 24, 1:41 AM ET</p>
 </section>
 
 <section id="game" hidden>
@@ -689,6 +692,29 @@ addEventListener('pointerup',e=>{
 });
 addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.pid){endDrag();render()}});
 const METALS=[['#c9ced8','#6d7484'],['#f2c94c','#8a6510'],['#e08a52','#7a3510'],['#5b8def','#173a82'],['#a46be0','#451a78'],['#3ecf8e','#0d6440'],['#ef5368','#7d0f22'],['#f2b0a5','#96534c']];
+/* the stone pot: rough stones tossed on top of one another. Metal colours are nuggets, jewel colours are crystals.
+   Each stone's shape and place come from its turn in the pot, so earlier stones never move when one is added. */
+const POT=['#c9ced8','#e8bd42','#d07c46','#4f80df','#9a5fd8','#35bd82','#dc4a60','#e59f94'], NUGGET=[0,1,2,7];
+const tint=(c,l)=>'#'+[1,3,5].map(i=>{const v=parseInt(c.slice(i,i+2),16),t=l>0?255:0,a=Math.min(Math.abs(l),1);return Math.round(v*(1-a)+t*a).toString(16).padStart(2,'0')}).join('');
+function stoneArt(n,k){
+  let seed=(n+1)*7919+k*131;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;R();R();R();
+  const c=POT[k], nug=NUGGET.includes(k), r=(nug?76:82)*(.9+R()*.22), sides=nug?11:7, jag=nug?.42:.55, inner=nug?.55:.35, rough=nug?.5:.7, gloss=nug?.55:.6;
+  const P=p=>p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' '), poly=(p,f,x)=>'<polygon points="'+P(p)+'" fill="'+f+'"'+(x||'')+'/>';
+  const a0=R()*7, o=Array.from({length:sides},(_,i)=>{const a=a0+i/sides*6.283+(R()-.5)*jag*4.8/sides,d=r*(1-jag/2+R()*jag);return [Math.cos(a)*d,Math.sin(a)*d*(nug?.82:.8)]});
+  const cx=(R()-.5)*5, cy=(R()-.5)*5-2, top=o.map(([x,y])=>[cx+x*inner*(1+(R()-.5)*rough),cy+y*inner*(1+(R()-.5)*rough)]);
+  let art='';
+  o.forEach((p,i)=>{const j=(i+1)%sides,mx=p[0]+o[j][0],my=p[1]+o[j][1],l=(-mx*.6-my*.8)/(Math.hypot(mx,my)||1);
+    art+=poly([p,o[j],top[j]],tint(c,l*gloss+(R()-.5)*rough*.6))+poly([p,top[j],top[i]],tint(c,l*gloss*.6+(R()-.5)*rough*.7))});
+  art+=poly(top,tint(c,.18))+poly(o,'none',nug?' stroke="#000" stroke-opacity=".45"':' stroke="'+tint(c,.6)+'" stroke-opacity=".55"');
+  if(nug)for(let i=0;i<6;i++)art+='<circle cx="'+((R()-.5)*r).toFixed(1)+'" cy="'+((R()-.5)*r*.8).toFixed(1)+'" r="'+(R()*2+1).toFixed(1)+'" fill="'+tint(c,R()<.5?-.55:.7)+'"/>';
+  const a=n*2.4+R(), d=n%4===3?R()*26:n?62+R()*34:30, turn=Math.round(R()*360);
+  return '<g transform="translate('+(Math.cos(a)*d).toFixed(1)+' '+(Math.sin(a)*d*.95).toFixed(1)+')"><ellipse cx="7" cy="'+(r*.42).toFixed(1)+'" rx="'+(r*1.08).toFixed(1)+'" ry="'+(r*.72).toFixed(1)+'" fill="url(#potShade)"/><g transform="rotate('+turn+')">'+art+'</g></g>';
+}
+let potShown=null;
+function drawPot(list){
+  const key=list.join();if(key===potShown)return;potShown=key;
+  $('pot').innerHTML='<svg viewBox="-188 -188 376 376" role="img" aria-label="'+list.length+' stones in the pot"><defs><radialGradient id="potBowl"><stop offset="0" stop-color="#1c1f52"/><stop offset="1" stop-color="#05050a"/></radialGradient><radialGradient id="potShade"><stop offset=".45" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><circle r="186" fill="#c9ced8"/><circle r="178" fill="#6d7484"/><circle r="170" fill="url(#potBowl)"/><clipPath id="potIn"><circle r="176"/></clipPath><g clip-path="url(#potIn)">'+list.map((k,n)=>stoneArt(n,k)).join('')+'</g></svg>';
+}
 const stones=p=>'<span class="stones" style="--m1:'+METALS[g.players.indexOf(p)][0]+';--m2:'+METALS[g.players.indexOf(p)][1]+'" role="img" aria-label="'+(3-p.buys)+' buy stones left">'+[0,1,2].map(k=>'<i'+(k<3-p.buys?'':' class="spent"')+'></i>').join('')+'</span>';
 /* the end of a hand: pause on the last move, show what everyone held, then the score */
 async function reveal(title,h,party){
@@ -923,7 +949,7 @@ function draw(){
   }));
   $('deckN').textContent=g.deck.length+' left';
   const inPot=g.pot||[];
-  $('pot').innerHTML=inPot.slice(-36).map(k=>'<i style="--m1:'+METALS[k][0]+';--m2:'+METALS[k][1]+'"></i>').join('');
+  drawPot(inPot.slice(-36));
   $('potN').textContent='Stone pot: '+inPot.length;
   const top=g.discard[g.discard.length-1], pile=$('pile');
   pile.className='card'+(top?tone(top):'');
