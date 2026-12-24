@@ -270,7 +270,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.11 · Dec 24, 1:41 AM ET</p>
+<p id="version">Version 1.12 · Dec 24, 1:49 AM ET</p>
 </section>
 
 <section id="game" hidden>
@@ -698,7 +698,7 @@ const POT=['#c9ced8','#e8bd42','#d07c46','#4f80df','#9a5fd8','#35bd82','#dc4a60'
 const tint=(c,l)=>'#'+[1,3,5].map(i=>{const v=parseInt(c.slice(i,i+2),16),t=l>0?255:0,a=Math.min(Math.abs(l),1);return Math.round(v*(1-a)+t*a).toString(16).padStart(2,'0')}).join('');
 function stoneArt(n,k){
   let seed=(n+1)*7919+k*131;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;R();R();R();
-  const c=POT[k], nug=NUGGET.includes(k), r=(nug?76:82)*(.9+R()*.22), sides=nug?11:7, jag=nug?.42:.55, inner=nug?.55:.35, rough=nug?.5:.7, gloss=nug?.55:.6;
+  const c=POT[k], nug=NUGGET.includes(k), r=(nug?66:71)*(.9+R()*.22), sides=nug?11:7, jag=nug?.42:.55, inner=nug?.55:.35, rough=nug?.5:.7, gloss=nug?.55:.6;
   const P=p=>p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' '), poly=(p,f,x)=>'<polygon points="'+P(p)+'" fill="'+f+'"'+(x||'')+'/>';
   const a0=R()*7, o=Array.from({length:sides},(_,i)=>{const a=a0+i/sides*6.283+(R()-.5)*jag*4.8/sides,d=r*(1-jag/2+R()*jag);return [Math.cos(a)*d,Math.sin(a)*d*(nug?.82:.8)]});
   const cx=(R()-.5)*5, cy=(R()-.5)*5-2, top=o.map(([x,y])=>[cx+x*inner*(1+(R()-.5)*rough),cy+y*inner*(1+(R()-.5)*rough)]);
