@@ -22,7 +22,7 @@ button:disabled{filter:grayscale(.7) brightness(.75)}
 #colors{margin-right:8px}
 #pause{width:26px;height:26px;min-height:0;padding:0;margin:0 auto 0 0;align-self:center;border-radius:50%;border:2px solid var(--silver);flex:none;background:linear-gradient(var(--silver),var(--silver)) 7px 6px/3px 10px no-repeat,linear-gradient(var(--silver),var(--silver)) 12px 6px/3px 10px no-repeat,#0c0a16;box-shadow:0 1px 4px #000a}
 #pause[hidden]{display:none}
-#sub{margin-left:auto;padding-left:6px}
+#sub{margin-left:auto;padding-left:6px;align-self:center;white-space:nowrap}
 #version{margin:14px 0 0;font-size:.7rem;opacity:.75;text-align:center}
 /* larger text and cards, so a small screen stays readable */
 main #opps.crowd .opp{font-size:.74rem}
@@ -267,7 +267,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.6 · Dec 23, 10:20 PM ET</p>
+<p id="version">Version 1.7 · Dec 23, 10:21 PM ET</p>
 </section>
 
 <section id="game" hidden>
