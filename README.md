@@ -35,7 +35,7 @@ Lowest total score after seven hands wins.
 - **2s are wild**, with no limit, but a set or run needs at least one card that is not a 2. In its own suit, a 2 can also be a natural 2 (A-2-3-4 or 2-3-4-5).
 - Aces are high or low. Runs do not wrap around.
 - Everyone gets 11 cards each hand. Two decks for 3 to 5 players, three decks for 6 to 8.
-- On your turn, draw from the deck or take the discard, then end by discarding.
+- On your turn, draw from the deck or take the discard, then end by discarding. Once you have laid down, you draw from the deck only.
 - **Buying:** if the player whose turn it is passes on the discard, others may buy it and take a penalty card. You get 3 buys per hand, only one each time around the table, and none after you lay down. Hand 7 cannot be done without buying, since three runs take 12 cards plus a discard.
 - After laying down you can play cards on any set or run on the table. A real card can replace a 2 in a run.
 - To go out, end with a discard. The discard cannot be a 2 on the turn you lay down or go out.
