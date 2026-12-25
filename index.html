@@ -282,7 +282,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.19 · Dec 25, 11:56 AM ET</p>
+<p id="version">Version 1.20 · Dec 25, 12:43 PM ET</p>
 </section>
 <section id="stats" class="panel felt"></section>
 
@@ -939,6 +939,14 @@ function sortRuns(h){
   return h.sort((x,y)=>isWild(x)-isWild(y)||order.indexOf(x.s)-order.indexOf(y.s)||RANKS.indexOf(x.r)-RANKS.indexOf(y.r));
 }
 const applySort=h=>sortMode==='runs'?sortRuns(h):sortHand(h);
+/* a card you pick up goes where the current sort would put it, leaving your other cards as you had them */
+function slotIn(hand,c){
+  const order=applySort([...hand.filter(x=>!isUp(x)&&!isLocked(x.id)),c]), k=order.indexOf(c);
+  const same=x=>x&&!isWild(x)&&!isWild(c)&&(sortMode==='runs'?x.s===c.s:x.r===c.r);
+  const prev=order[k-1], next=order[k+1];
+  const at=same(prev)?hand.indexOf(prev)+1:next?hand.indexOf(next):prev?hand.indexOf(prev)+1:hand.length;
+  hand.splice(at,0,c);
+}
 const runLabel=m=>{const v=k=>k===1||k===14?'A':RANKS[k-1];return v(m.start)+'–'+v(m.start+m.cards.length-1)+m.suit+'\uFE0E'};
 
 /* the sets and runs on the table are drawn as large as the space left for them allows */
@@ -1063,7 +1071,11 @@ async function offerBuys(drawer,discarder,token){
     if(yes){
       const before=new Set(g.players[i].hand.map(x=>x.id));
       buy(g,i);
-      if(i===0)fresh=new Set(g.players[0].hand.filter(x=>!before.has(x.id)).map(x=>x.id));
+      if(i===0){
+        const hand=g.players[0].hand, got=hand.filter(x=>!before.has(x.id));
+        fresh=new Set(got.map(x=>x.id));
+        got.forEach(x=>hand.splice(hand.indexOf(x),1));got.forEach(x=>slotIn(hand,x));
+      }
       log(g.players[i].name+' bought the '+name(c));
       return;
     }
@@ -1106,7 +1118,7 @@ async function humanDraw(fromPile){
     c=drawCard(g);
     if(!c)return finish();
   }
-  g.players[0].hand.push(c);fresh=new Set([c.id]);g.started=true;
+  slotIn(g.players[0].hand,c);fresh=new Set([c.id]);g.started=true;
   phase='play';undos=[];
   message=g.players[0].down?'Select cards, then tap a set or run. Then discard.':'Tap the cards for one set or run, then lock it.';
   render();
