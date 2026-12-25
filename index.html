@@ -282,7 +282,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.21 · Dec 25, 1:08 PM ET</p>
+<p id="version">Version 1.22 · Dec 25, 1:13 PM ET</p>
 </section>
 <section id="stats" class="panel felt"></section>
 
@@ -878,6 +878,14 @@ function addOptions(picked){
     const keep=(start,cards)=>()=>{x.start=start;x.ids=cards.map(c=>c.id);cards.forEach(c=>{up.add(c.id);lowTwos.delete(c.id)});sel.clear();render()};
     if(x.type==='set'){if(validSet(all))out.push(['Add to '+word,keep(undefined,all)]);return}
     const was=runAt(old,x.start);
+    /* one card can take a 2's place: the 2 comes back to your bottom row and the run stays locked */
+    const k=picked.length===1?swapSpot({type:'run',suit:old.find(c=>!isWild(c)).s,start:was.start,cards:was.cards},picked[0]):-1;
+    if(k>=0)out.push(['Swap for the 2 in '+word,()=>{
+      const two=was.cards[k], c=picked[0];
+      x.start=was.start;x.ids=was.cards.map(y=>y===two?c.id:y.id);
+      up.add(c.id);lowTwos.delete(c.id);up.delete(two.id);lowTwos.add(two.id);fresh.add(two.id);
+      sel.clear();message='The 2 is back in your hand.';render();
+    }]);
     /* the real cards already in the run stay where they are */
     const runs=runChoices(all).filter(m=>was.cards.every((c,k)=>isWild(c)||m.cards.indexOf(c)+m.start===was.start+k));
     runs.forEach(m=>out.push(['Add to '+word+(runs.length>1?' · '+runLabel(m):''),keep(m.start,m.cards)]));
