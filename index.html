@@ -282,7 +282,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.20 · Dec 25, 12:43 PM ET</p>
+<p id="version">Version 1.21 · Dec 25, 1:08 PM ET</p>
 </section>
 <section id="stats" class="panel felt"></section>
 
@@ -928,7 +928,9 @@ function btn(label,fn,alt,off){
 }
 const wait=()=>new Promise(r=>setTimeout(r,pause));
 function log(t){logs.push(t);logs=logs.slice(-3)}
-const sortHand=h=>h.sort((a,b)=>isWild(a)-isWild(b)||RANKS.indexOf(a.r)-RANKS.indexOf(b.r)||SUITS.indexOf(a.s)-SUITS.indexOf(b.s));
+/* in your hand the ace sits on the high side, next to the king */
+const sortRank=c=>c.r==='A'?99:RANKS.indexOf(c.r);
+const sortHand=h=>h.sort((a,b)=>isWild(a)-isWild(b)||sortRank(a)-sortRank(b)||SUITS.indexOf(a.s)-SUITS.indexOf(b.s));
 /* runs sort: one suit at a time, colors alternating red, black, red, black */
 let sortMode='sets';
 function sortRuns(h){
@@ -936,7 +938,7 @@ function sortRuns(h){
   const red=['♥','♦'].filter(has), black=['♠','♣'].filter(has);
   const [a,b]=black.length>red.length?[black,red]:[red,black];
   const order=a.flatMap((s,i)=>b[i]?[s,b[i]]:[s]);
-  return h.sort((x,y)=>isWild(x)-isWild(y)||order.indexOf(x.s)-order.indexOf(y.s)||RANKS.indexOf(x.r)-RANKS.indexOf(y.r));
+  return h.sort((x,y)=>isWild(x)-isWild(y)||order.indexOf(x.s)-order.indexOf(y.s)||sortRank(x)-sortRank(y));
 }
 const applySort=h=>sortMode==='runs'?sortRuns(h):sortHand(h);
 /* a card you pick up goes where the current sort would put it, leaving your other cards as you had them */
