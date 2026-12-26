@@ -282,7 +282,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.22 · Dec 25, 1:13 PM ET</p>
+<p id="version">Version 1.23 · Dec 26, 10:14 AM ET</p>
 </section>
 <section id="stats" class="panel felt"></section>
 
@@ -600,7 +600,7 @@ function botPlay(g,i){
 <script>
 const $=id=>document.getElementById(id);
 let g=null, sel=new Set(), phase='idle', offer=null, logs=[], fresh=new Set(), message='', run=0;
-let pause=700, totals=[];
+let pause=1100, totals=[];
 
 for(let n=2;n<=7;n++)$('count').add(new Option(n,n));
 $('count').value=3;
@@ -1114,6 +1114,8 @@ async function next(){
     const wasDown=g.players[i].down;
     botPlay(g,i).forEach(log);g.started=true;
     if(!wasDown&&g.players[i].down){await announce(i);if(token!==run)return}
+    /* leave their move on the table for a moment before the next player starts */
+    render();await wait();if(token!==run)return;
   }
   finish();
 }
