@@ -284,7 +284,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.25 · Dec 26, 3:23 PM ET</p>
+<p id="version">Version 1.26 · Dec 26, 3:26 PM ET</p>
 </section>
 <section id="stats" class="panel felt"></section>
 
@@ -1072,13 +1072,19 @@ function draw(){
 /* After the current player draws from the deck, others may buy, in turn order */
 async function offerBuys(drawer,discarder,token){
   const n=g.players.length;
+  if(!g.discard.length||!g.players.some((p,k)=>k!==drawer&&k!==discarder&&canBuy(g,k)))return;
+  /* the question is asked out loud, and answered, before this player draws */
+  const top=g.discard[g.discard.length-1];
+  const ask=(drawer&&!g.players[drawer].down?g.players[drawer].name+' passed. ':'')+'Anyone want to buy the '+name(top)+'?';
+  message=ask;render();if(drawer)marked(drawer);
+  await wait();if(token!==run)return;
   for(let k=1;k<n;k++){
     const i=(drawer+k)%n;
     if(i===discarder||!canBuy(g,i)||!g.discard.length)continue;
     const c=g.discard[g.discard.length-1];
     let yes;
     if(i===0){
-      phase='buy';message=(drawer?g.players[drawer].name+' passed. ':'')+'Buy the '+name(c)+'?';render();
+      phase='buy';message=ask;render();
       yes=await new Promise(r=>offer=r);
       if(token!==run)return;
       phase='idle';
@@ -1092,10 +1098,18 @@ async function offerBuys(drawer,discarder,token){
         got.forEach(x=>hand.splice(hand.indexOf(x),1));got.forEach(x=>slotIn(hand,x));
       }
       log(g.players[i].name+' bought the '+name(c));
-      if(i){await showTake(i,c,g.players[i].name+' bought the '+name(c)+' from the discard pile')}
-      return;
+      if(i){await showTake(i,c,'Yes. '+g.players[i].name+' buys the '+name(c)+' and takes a penalty card')}
+      return 'bought';
+    }
+    /* each answer is shown before the next player is asked */
+    if(i){
+      message=g.players[i].name+': no.';render();marked(i);
+      await new Promise(r=>setTimeout(r,pause*.7));if(token!==run)return;
     }
   }
+  message='No one buys the '+name(top)+'.';render();if(drawer)marked(drawer);
+  await wait();
+  return 'none';
 }
 
 const discarderOf=i=>g.started?(i+g.players.length-1)%g.players.length:-1;
@@ -1125,10 +1139,10 @@ const drawMessage=()=>g.players[0].down?'Your turn. Draw from the deck.':mayBeBo
 async function passDiscard(){
   if(phase!=='draw'||g.passed)return;
   const token=run, had=logs.length?logs[logs.length-1]:'';phase='idle';
-  await offerBuys(0,discarderOf(0),token);if(token!==run)return;
+  const answer=await offerBuys(0,discarderOf(0),token);if(token!==run)return;
   g.passed=true;phase='draw';
   const bought=logs.length&&logs[logs.length-1]!==had&&logs[logs.length-1].includes(' bought ')?logs[logs.length-1]+'. ':'';
-  message=bought+'Draw from the deck.';render();
+  message=(answer==='none'?'No one buys. ':bought)+'Draw from the deck.';render();
 }
 async function next(){
   const token=run;
@@ -1148,11 +1162,6 @@ async function next(){
       g.players[i].hand.push(g.discard.pop());log(g.players[i].name+' took the '+name(top));
       await showTake(i,top,g.players[i].name+' picked up the '+name(top)+' from the discard pile');if(token!==run)return;
     }else{
-      /* say so before anyone buys it, and before this player draws */
-      if(top&&g.players.some((p,k)=>k!==i&&k!==discarderOf(i)&&canBuy(g,k))){
-        message=g.players[i].name+' passed on the '+name(top);render();marked(i);
-        await wait();if(token!==run)return;
-      }
       await offerBuys(i,discarderOf(i),token);if(token!==run)return;
       const c=drawCard(g);
       if(!c)return finish();
