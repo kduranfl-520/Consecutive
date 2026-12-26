@@ -59,10 +59,6 @@ main #pot svg{width:100%;height:100%;display:block}
 #stats dt{font-size:.64rem;opacity:.8}
 #stats dd{margin:0;font-weight:700;font-size:1rem}
 #pile.from,#deck.from{outline:3px solid #f2c94c;outline-offset:3px}
-#bought{position:fixed;left:50%;top:40%;translate:-50% -50%;z-index:25;width:min(86vw,360px);box-sizing:border-box;padding:18px 16px;border-radius:16px;background:#0b0b18f5;border:3px solid #f2c94c;box-shadow:0 14px 40px #000c;text-align:center;color:#fff}
-#bought b{display:block;font:italic 700 26px/1.2 Georgia,serif;margin-bottom:12px}
-#bought .card{--w:76px;display:inline-block;margin:0}
-#bought small{display:block;margin-top:10px;font-size:16px;opacity:.85}
 #opps>.now{outline:2px solid #f2c94c}
 </style>
 </head>
@@ -288,7 +284,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.27 · Dec 26, 3:30 PM ET</p>
+<p id="version">Version 1.28 · Dec 26, 3:34 PM ET</p>
 </section>
 <section id="stats" class="panel felt"></section>
 
@@ -941,6 +937,8 @@ function btn(label,fn,alt,off){
   if(alt)b.className='alt';b.disabled=!!off;$('actions').append(b);return b;
 }
 const wait=()=>new Promise(r=>setTimeout(r,pause));
+/* a longer beat so the line about a pass or a buy can be read */
+const hold=(x=1.4)=>new Promise(r=>setTimeout(r,pause*x));
 function log(t){logs.push(t);logs=logs.slice(-3)}
 /* in your hand the ace sits on the high side, next to the king */
 const sortRank=c=>c.r==='A'?99:RANKS.indexOf(c.r);
@@ -1081,10 +1079,17 @@ async function offerBuys(drawer,discarder,token){
   const top=g.discard[g.discard.length-1];
   const ask=(drawer&&!g.players[drawer].down?g.players[drawer].name+' passed. ':'')+'Anyone want to buy the '+name(top)+'?';
   message=ask;render();if(drawer)marked(drawer);
-  await wait();if(token!==run)return;
+  await hold();if(token!==run)return;
   for(let k=1;k<n;k++){
     const i=(drawer+k)%n;
-    if(i===discarder||!canBuy(g,i)||!g.discard.length)continue;
+    if(i===discarder||!g.discard.length)continue;
+    if(!canBuy(g,i)){
+      /* say why someone is passed over, so the order is always clear */
+      const p=g.players[i], why=p.down?'already laid down':p.buys>=3?'no buys left':'already bought this round';
+      message=(i?g.players[i].name+': ':'You: ')+'can’t buy, '+why+'.';render();if(i)marked(i);
+      await hold();if(token!==run)return;
+      continue;
+    }
     const c=g.discard[g.discard.length-1];
     let yes;
     if(i===0){
@@ -1102,17 +1107,17 @@ async function offerBuys(drawer,discarder,token){
         got.forEach(x=>hand.splice(hand.indexOf(x),1));got.forEach(x=>slotIn(hand,x));
       }
       log(g.players[i].name+' bought the '+name(c));
-      if(i){const shown=showBuy(g.players[i].name,c);await showTake(i,c,'Yes. '+g.players[i].name+' buys the '+name(c)+' and takes a penalty card');await shown}
+      if(i){await showTake(i,c,'Yes. '+g.players[i].name+' buys the '+name(c)+' and takes a penalty card');await hold(1.2)}
       return 'bought';
     }
     /* each answer is shown before the next player is asked */
     if(i){
       message=g.players[i].name+': no.';render();marked(i);
-      await new Promise(r=>setTimeout(r,pause));if(token!==run)return;
+      await hold();if(token!==run)return;
     }
   }
   message='No one buys the '+name(top)+'.';render();if(drawer)marked(drawer);
-  await wait();
+  await hold();
   return 'none';
 }
 
@@ -1136,18 +1141,6 @@ async function showTake(i,card,text){
   }
   await wait();
   ghost?.remove();src.classList.remove('from');
-}
-/* a buy stays up in the middle of the screen long enough to read; a tap closes it */
-function showBuy(who,card){
-  const box=document.createElement('div');box.id='bought';box.setAttribute('role','status');
-  const b=document.createElement('b');b.textContent=who+' buys the '+name(card);
-  const c=document.createElement('span');c.className='card'+tone(card);c.innerHTML=svg(card);
-  const t=document.createElement('small');t.textContent='and takes a penalty card';
-  box.append(b,c,t);document.body.append(box);
-  return new Promise(done=>{
-    const close=()=>{clearTimeout(timer);box.remove();done()};
-    const timer=setTimeout(close,pause*2.5);box.onclick=close;
-  });
 }
 /* your turn: take the discard or pass on it. Others can buy only after you pass, and never once you have drawn */
 const mayBeBought=()=>!g.passed&&g.discard.length>0&&g.players.some((p,i)=>i&&i!==discarderOf(0)&&canBuy(g,i));
