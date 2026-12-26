@@ -58,6 +58,8 @@ main #pot svg{width:100%;height:100%;display:block}
 #stats dl div{border:1px solid #c9ced844;border-radius:8px;background:#0005;padding:4px 2px}
 #stats dt{font-size:.64rem;opacity:.8}
 #stats dd{margin:0;font-weight:700;font-size:1rem}
+#pile.from,#deck.from{outline:3px solid #f2c94c;outline-offset:3px}
+#opps>.now{outline:2px solid #f2c94c}
 </style>
 </head>
 <body>
@@ -282,7 +284,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.23 · Dec 26, 10:14 AM ET</p>
+<p id="version">Version 1.24 · Dec 26, 3:11 PM ET</p>
 </section>
 <section id="stats" class="panel felt"></section>
 
@@ -1087,6 +1089,7 @@ async function offerBuys(drawer,discarder,token){
         got.forEach(x=>hand.splice(hand.indexOf(x),1));got.forEach(x=>slotIn(hand,x));
       }
       log(g.players[i].name+' bought the '+name(c));
+      if(i){await showTake(i,c,g.players[i].name+' bought the '+name(c)+' from the discard pile')}
       return;
     }
   }
@@ -1094,28 +1097,49 @@ async function offerBuys(drawer,discarder,token){
 
 const discarderOf=i=>g.started?(i+g.players.length-1)%g.players.length:-1;
 
+/* light up whoever is playing, and show where their card came from */
+const marked=i=>$('opps').children[i-1]?.classList.add('now');
+async function showTake(i,card,text){
+  message=text;render();marked(i);
+  const src=$(card?'pile':'deck'), to=$('opps').children[i-1];
+  src.classList.add('from');
+  let ghost=null;
+  if(to&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const a=src.getBoundingClientRect(), b=to.getBoundingClientRect();
+    ghost=document.createElement('span');ghost.className='card flyer'+(card?tone(card):' back');
+    if(card)ghost.innerHTML=svg(card);
+    Object.assign(ghost.style,{left:a.left+'px',top:a.top+'px',width:a.width+'px',height:a.height+'px'});
+    document.body.append(ghost);
+    ghost.animate([{transform:'none'},{transform:'translate('+(b.left+b.width/2-a.left-a.width/2)+'px,'+(b.top+b.height/2-a.top-a.height/2)+'px) scale(.55)'}],
+      {duration:Math.max(1,pause*.75),easing:'ease-in-out',fill:'forwards'});
+  }
+  await wait();
+  ghost?.remove();src.classList.remove('from');
+}
 async function next(){
   const token=run;
   while(!g.over){
     const i=g.turn;
     if((g.turns=(g.turns||0)+1)>400)return finish();
     if(i===0){phase='draw';message=g.players[0].down?'Your turn. Draw from the deck.':'Your turn. Draw from the deck or take the discard.';render();return}
-    message=g.players[i].name+' is playing…';render();
-    await wait();if(token!==run)return;
+    message=g.players[i].name+' is playing…';render();marked(i);
+    await new Promise(r=>setTimeout(r,pause*.6));if(token!==run)return;
     const top=g.discard[g.discard.length-1];
     if(top&&!g.players[i].down&&wants(g,i,top,false)){
       g.players[i].hand.push(g.discard.pop());log(g.players[i].name+' took the '+name(top));
+      await showTake(i,top,g.players[i].name+' picked up the '+name(top)+' from the discard pile');if(token!==run)return;
     }else{
       await offerBuys(i,discarderOf(i),token);if(token!==run)return;
       const c=drawCard(g);
       if(!c)return finish();
       g.players[i].hand.push(c);
+      await showTake(i,null,g.players[i].name+' picked up from the draw pile');if(token!==run)return;
     }
     const wasDown=g.players[i].down;
     botPlay(g,i).forEach(log);g.started=true;
     if(!wasDown&&g.players[i].down){await announce(i);if(token!==run)return}
     /* leave their move on the table for a moment before the next player starts */
-    render();await wait();if(token!==run)return;
+    render();marked(i);await wait();if(token!==run)return;
   }
   finish();
 }
