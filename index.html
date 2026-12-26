@@ -284,7 +284,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.28 · Dec 26, 3:34 PM ET</p>
+<p id="version">Version 1.29 · Dec 26, 3:36 PM ET</p>
 </section>
 <section id="stats" class="panel felt"></section>
 
@@ -500,8 +500,8 @@ function discard(g,i,c){
   return true;
 }
 
-/* one buy each time around: after buying, you wait until you have had your own turn */
-function canBuy(g,i){const p=g.players[i];return !p.down&&p.buys<3&&!p.bought}
+/* a fresh chance to buy every time someone is up, one card at a time */
+function canBuy(g,i){const p=g.players[i];return !p.down&&p.buys<3}
 function buy(g,i){
   if(!canBuy(g,i)||!g.discard.length)return false;
   const p=g.players[i];
@@ -1085,7 +1085,7 @@ async function offerBuys(drawer,discarder,token){
     if(i===discarder||!g.discard.length)continue;
     if(!canBuy(g,i)){
       /* say why someone is passed over, so the order is always clear */
-      const p=g.players[i], why=p.down?'already laid down':p.buys>=3?'no buys left':'already bought this round';
+      const p=g.players[i], why=p.down?'already laid down':'no buys left';
       message=(i?g.players[i].name+': ':'You: ')+'can’t buy, '+why+'.';render();if(i)marked(i);
       await hold();if(token!==run)return;
       continue;
