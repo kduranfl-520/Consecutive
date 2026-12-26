@@ -284,7 +284,7 @@ main{position:absolute;top:0;left:0;max-width:none;margin:0;padding:6px 8px 0;ov
 <p><label>Your name<input id="myName" type="text" maxlength="10" placeholder="You" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label></p>
 <p><label>Computer opponents<select id="count"></select></label></p>
 <button id="start">Deal</button> <button id="quit" class="alt" hidden>Quit this game</button>
-<p id="version">Version 1.24 · Dec 26, 3:11 PM ET</p>
+<p id="version">Version 1.25 · Dec 26, 3:23 PM ET</p>
 </section>
 <section id="stats" class="panel felt"></section>
 
@@ -993,8 +993,8 @@ function draw(){
   const top=g.discard[g.discard.length-1], pile=$('pile');
   pile.className='card'+(top?tone(top):'');
   pile.innerHTML=top?svg(top):'';
-  $('deck').disabled=phase!=='draw';
-  pile.disabled=phase!=='draw'||!top||g.players[0].down;
+  $('deck').disabled=phase!=='draw'||mayBeBought();
+  pile.disabled=phase!=='draw'||!top||g.players[0].down||!!g.passed;
   $('msg').textContent=message;
   const downs=g.players.slice(1).filter(p=>p.down).map(p=>p.name+' ('+p.hand.length+' left)');
   $('downs').textContent=downs.length?'Down: '+downs.join(', '):'';
@@ -1053,6 +1053,9 @@ function draw(){
     $('actions').replaceChildren();
     playChoices(g,0,picked,m).forEach(w=>btn('Make '+runLabel({suit:m.suit,start:w.start,cards:w.cards}),()=>place(m,picked,w.start)).classList.add('mini'));
     btn('Cancel',()=>{ask=null;message='Select cards, then tap a set or run.';render()},true).classList.add('mini');
+  }else if(phase==='draw'&&!g.players[0].down&&mayBeBought()){
+    btn('Take '+name(top),()=>humanDraw(true)).classList.add('mini');
+    btn('Pass',passDiscard,true).classList.add('mini');
   }else if(phase==='buy'){
     btn('Buy '+name(top),()=>offer(true)).classList.add('mini');
     btn('Pass',()=>offer(false),true).classList.add('mini');
@@ -1075,7 +1078,7 @@ async function offerBuys(drawer,discarder,token){
     const c=g.discard[g.discard.length-1];
     let yes;
     if(i===0){
-      phase='buy';message='Buy the '+name(c)+'?';render();
+      phase='buy';message=(drawer?g.players[drawer].name+' passed. ':'')+'Buy the '+name(c)+'?';render();
       yes=await new Promise(r=>offer=r);
       if(token!==run)return;
       phase='idle';
@@ -1116,12 +1119,28 @@ async function showTake(i,card,text){
   await wait();
   ghost?.remove();src.classList.remove('from');
 }
+/* your turn: take the discard or pass on it. Others can buy only after you pass, and never once you have drawn */
+const mayBeBought=()=>!g.passed&&g.discard.length>0&&g.players.some((p,i)=>i&&i!==discarderOf(0)&&canBuy(g,i));
+const drawMessage=()=>g.players[0].down?'Your turn. Draw from the deck.':mayBeBought()?'Your turn. Take the '+name(g.discard[g.discard.length-1])+', or pass on it.':g.passed?'Draw from the deck.':'Your turn. Draw from the deck or take the discard.';
+async function passDiscard(){
+  if(phase!=='draw'||g.passed)return;
+  const token=run, had=logs.length?logs[logs.length-1]:'';phase='idle';
+  await offerBuys(0,discarderOf(0),token);if(token!==run)return;
+  g.passed=true;phase='draw';
+  const bought=logs.length&&logs[logs.length-1]!==had&&logs[logs.length-1].includes(' bought ')?logs[logs.length-1]+'. ':'';
+  message=bought+'Draw from the deck.';render();
+}
 async function next(){
   const token=run;
   while(!g.over){
     const i=g.turn;
     if((g.turns=(g.turns||0)+1)>400)return finish();
-    if(i===0){phase='draw';message=g.players[0].down?'Your turn. Draw from the deck.':'Your turn. Draw from the deck or take the discard.';render();return}
+    if(i===0){
+      phase='draw';message=drawMessage();render();
+      /* once you are down you cannot take it, so it is offered to the others straight away */
+      if(g.players[0].down&&!g.passed)await passDiscard();
+      return;
+    }
     message=g.players[i].name+' is playing…';render();marked(i);
     await new Promise(r=>setTimeout(r,pause*.6));if(token!==run)return;
     const top=g.discard[g.discard.length-1];
@@ -1129,6 +1148,11 @@ async function next(){
       g.players[i].hand.push(g.discard.pop());log(g.players[i].name+' took the '+name(top));
       await showTake(i,top,g.players[i].name+' picked up the '+name(top)+' from the discard pile');if(token!==run)return;
     }else{
+      /* say so before anyone buys it, and before this player draws */
+      if(top&&g.players.some((p,k)=>k!==i&&k!==discarderOf(i)&&canBuy(g,k))){
+        message=g.players[i].name+' passed on the '+name(top);render();marked(i);
+        await wait();if(token!==run)return;
+      }
       await offerBuys(i,discarderOf(i),token);if(token!==run)return;
       const c=drawCard(g);
       if(!c)return finish();
@@ -1145,16 +1169,15 @@ async function next(){
 }
 
 async function humanDraw(fromPile){
-  if(phase!=='draw'||(fromPile&&g.players[0].down))return;
+  if(phase!=='draw'||(fromPile?g.players[0].down||g.passed:mayBeBought()))return;
   const token=run;phase='idle';
   let c;
   if(fromPile)c=g.discard.pop();
   else{
-    await offerBuys(0,discarderOf(0),token);if(token!==run)return;
     c=drawCard(g);
     if(!c)return finish();
   }
-  slotIn(g.players[0].hand,c);fresh=new Set([c.id]);g.started=true;
+  g.passed=false;slotIn(g.players[0].hand,c);fresh=new Set([c.id]);g.started=true;
   phase='play';undos=[];
   message=g.players[0].down?'Select cards, then tap a set or run. Then discard.':'Tap the cards for one set or run, then lock it.';
   render();
